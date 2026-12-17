@@ -1,5 +1,5 @@
 // מפיק סרטון שקפים מונפש (MP4, 720x900, בלי קול, עם כתוביות גדולות)
-// הרצה: node make_video.js [קובץ פלט]
+// הרצה: node make_video.js [chair|pesach|purim] [קובץ פלט]
 // דורש ffmpeg. כל שקף הוא HTML עם אנימציות CSS; הסקריפט "מקפיא" כל פריים ומצלם אותו.
 const { chromium } = require('playwright');
 const fs = require('fs');
@@ -35,7 +35,7 @@ function figure(move) {
 </svg>`;
 }
 
-const slides = [
+const chair = [
   { dur: 5, body: `<div class="center"><div class="tag in d0">תנועה בישיבה</div>
      <h1 class="in d1">3 תרגילים<br>על הכיסא</h1><p class="in d2">2 דקות שעושות טוב לגוף</p></div>` },
   { dur: 9, fig: 'knee', num: '1', title: 'יישור ברך', cap: 'מיישרים ברך אחת, מחזיקים 3 שניות ומורידים', count: '10 פעמים בכל רגל' },
@@ -46,6 +46,32 @@ const slides = [
   { dur: 5, body: `<div class="center"><h2 class="in d0">רוצים לבדוק אם<br>מגיעות לכם שעות<br>טיפול בבית?</h2>
      <div class="cta in d1">השיבו 1 בהודעה</div><div class="logo in d2">נתן</div></div>` },
 ];
+
+// שקף "טיפ": אימוג'י גדול, מספר, כותרת וכתובית
+const tip = (num, emoji, title, cap) => ({ dur: 7, body: `<div class="top"><span class="num in d0">${num}</span><h2 class="in d0">${title}</h2></div>
+  <div class="fig"><div class="emoji">${emoji}</div></div><div class="cap in d1">${cap}</div>` });
+const opening = (tag, title, sub) => ({ dur: 4, body: `<div class="center"><div class="tag in d0">${tag}</div>
+  <h1 class="in d1">${title}</h1><p class="in d2">${sub}</p></div>` });
+const closing = { dur: 5, body: `<div class="center"><h2 class="in d0">שאלה? רוצים לבדוק<br>אם מגיעות לכם<br>שעות טיפול בבית?</h2>
+  <div class="cta in d1">השיבו 1 בהודעה</div><div class="logo in d2">נתן</div></div>` };
+
+const SETS = {
+  chair,
+  pesach: [
+    opening('פסח', 'חג טעים<br>וקל יותר', '3 טיפים קטנים לחג'),
+    tip('1', '💧', 'שותים עם המצות', 'כוס מים עם כל מצה, ועוד כוס בין הארוחות'),
+    tip('2', '🥗', 'חצי צלחת ירקות', 'ומצה מקמח מלא, אם אפשר'),
+    tip('3', '🚶', 'הליכה קצרה', 'אחרי הסעודה עוזרת לעיכול'),
+    closing,
+  ],
+  purim: [
+    opening('פורים', 'פורים מתוק<br>במידה', '3 טיפים קטנים לחג'),
+    tip('1', '🍬', 'שניים-שלושה ממתקים', 'ממשלוח המנות. את השאר שומרים למחר'),
+    tip('2', '🍊', 'פרי או אגוזים', 'מוסיפים לצלחת לצד המתוק'),
+    tip('3', '💧', 'כוס מים', 'בין עוגייה לעוגייה'),
+    closing,
+  ],
+};
 
 function slideHtml(s) {
   let inner = s.body;
@@ -69,6 +95,9 @@ li{font-size:46px;font-weight:600;background:#fff;padding:14px 30px;border-radiu
 .top{display:flex;align-items:center;gap:20px;align-self:stretch}
 .num{background:${C.primary};color:#fff;font-size:50px;font-weight:800;width:80px;height:80px;border-radius:50%;display:flex;align-items:center;justify-content:center}
 .fig{flex:1;display:flex;align-items:center}
+.emoji{font-family:'Noto Color Emoji';font-size:230px;animation:pop .7s .3s both,beat 1.6s ease-in-out 1.2s infinite}
+@keyframes pop{from{opacity:0;transform:scale(.3)}to{opacity:1;transform:scale(1)}}
+@keyframes beat{0%,100%{transform:scale(1)}50%{transform:scale(1.08)}}
 .cap{font-size:42px;font-weight:600;text-align:center;line-height:1.25;background:#fff;padding:18px 24px;border-radius:16px;align-self:stretch}
 .count{margin-top:18px;font-size:44px;font-weight:800;color:#2b1d00;background:${C.accent};padding:8px 30px;border-radius:30px}
 .cta{font-size:56px;font-weight:800;color:#fff;background:${C.primary};padding:18px 44px;border-radius:20px}
@@ -87,7 +116,11 @@ svg *{transform-box:view-box}
 }
 
 (async () => {
-  const out = process.argv[2] || path.join(here, '..', 'סרטון_דוגמה.mp4');
+  // שימוש: node make_video.js [chair|pesach|purim] [קובץ פלט]
+  const setName = SETS[process.argv[2]] ? process.argv[2] : 'chair';
+  const slides = SETS[setName];
+  const outArg = SETS[process.argv[2]] ? process.argv[3] : process.argv[2];
+  const out = outArg || path.join(here, '..', setName === 'chair' ? 'סרטון_דוגמה.mp4' : `סרטון_${setName}.mp4`);
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'frames-'));
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 1 });
