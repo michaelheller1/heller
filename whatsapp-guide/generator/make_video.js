@@ -52,7 +52,7 @@ const tip = (num, emoji, title, cap) => ({ dur: 7, body: `<div class="top"><span
   <div class="fig"><div class="emoji">${emoji}</div></div><div class="cap in d1">${cap}</div>` });
 const opening = (tag, title, sub) => ({ dur: 4, body: `<div class="center"><div class="tag in d0">${tag}</div>
   <h1 class="in d1">${title}</h1><p class="in d2">${sub}</p></div>` });
-const closing = { dur: 5, body: `<div class="center"><h2 class="in d0">שאלה? רוצים לבדוק<br>אם מגיעות לכם<br>שעות טיפול בבית?</h2>
+const closing = { dur: 5, body: `<div class="center"><h2 class="in d0">יש לכם שאלה,<br>או רוצים לבדוק אם<br>מגיעות לכם שעות<br>טיפול בבית?</h2>
   <div class="cta in d1">השיבו 1 בהודעה</div><div class="logo in d2">נתן</div></div>` };
 
 const SETS = {
