@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>קידוד פרטי מטופלים</title>
+<style>
+*{box-sizing:border-box}
+body{font:16px/1.55 "Segoe UI",Arial,sans-serif;margin:0;background:#f4f6f7;color:#1c2b33}
+main{max-width:900px;margin:0 auto;padding:28px 18px 60px}
+h1{font-size:26px;margin:0 0 4px}h2{font-size:18px;margin:0 0 10px}p{margin:0 0 10px}
+.sub{color:#52646e;margin-bottom:20px}
+.tabs{display:flex;gap:8px;margin-bottom:16px}
+.tabs button{flex:1;background:#e2e8eb;color:#1c2b33}
+.tabs button[aria-selected=true]{background:#0f5c6e;color:#fff}
+section{background:#fff;border:1px solid #d7dfe3;border-radius:8px;padding:18px;margin-bottom:14px}
+button{font:inherit;font-weight:600;border:0;border-radius:6px;padding:10px 18px;background:#0f5c6e;color:#fff;cursor:pointer}
+button:disabled{background:#b9c5ca;cursor:not-allowed}
+button.alt{background:#e2e8eb;color:#1c2b33}
+:focus-visible{outline:3px solid #e29b2d;outline-offset:2px}
+input,select,textarea{font:inherit;max-width:100%;padding:6px;border:1px solid #a9b8bf;border-radius:5px;background:#fff;color:inherit}
+input[type=number]{width:80px}textarea{width:100%;min-height:130px}
+.scroll{overflow:auto;max-height:460px}
+table{border-collapse:collapse;width:100%}
+th,td{text-align:right;padding:7px 8px;border-bottom:1px solid #e3e9ec;vertical-align:middle}
+td.ex{color:#52646e;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+tr.code{background:#e3f2ee}tr.drop,tr.year{background:#fdf1dc}
+.msg{border-radius:6px;padding:10px 12px;margin:10px 0;white-space:pre-line}
+.ok{background:#e3f2ee}.warn{background:#fdf1dc}.err{background:#fbe3e0}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:10px 0}
+[hidden]{display:none!important}
+</style>
+</head>
+<body><main>
+<h1>קידוד פרטי מטופלים</h1>
+<p class="sub">הכול מתבצע במחשב שלך. הדף חסום מגישה לאינטרנט ולא שולח דבר.</p>
+<div class="tabs" role="tablist">
+<button role="tab" id="tabE" aria-selected="true">1. המרה לקודים</button>
+<button role="tab" id="tabD" aria-selected="false">2. החזרת הפרטים</button>
+</div>
+
+<div id="enc">
+<section><h2>קובץ מפתח קיים</h2>
+<p>בפעם הראשונה אין מה לבחור. בפעמים הבאות יש לבחור את קובץ המפתח האחרון, כדי שכל מטופל יקבל שוב את אותו קוד.</p>
+<input type="file" id="keyE" accept=".json" aria-label="קובץ מפתח קיים"><div id="keyEMsg"></div></section>
+<section><h2>הקובץ מהמערכת</h2>
+<input type="file" id="fileE" accept=".xlsx,.xls,.xlsm,.csv,.txt" aria-label="הקובץ מהמערכת">
+<div class="row" id="sheetRow" hidden>
+<label>גיליון <select id="sheet"></select></label>
+<label>שורת הכותרות <input type="number" id="hdr" min="1"></label></div>
+<div id="fileEMsg"></div></section>
+<section id="colsBox" hidden><h2>מה לעשות עם כל עמודה</h2>
+<p>יש לעבור על כל השורות. עמודות שנראות מזהות סומנו מראש, ואפשר לשנות.</p>
+<div class="scroll"><table><thead><tr><th>עמודה</th><th>דוגמה</th><th>פעולה</th></tr></thead><tbody id="cols"></tbody></table></div>
+<div class="row"><button id="run">המרה לקודים</button></div></section>
+<section id="outE" hidden><h2>שמירת התוצאות</h2><div id="outMsg"></div>
+<div class="row"><button id="dlKey">א. שמירת קובץ המפתח (סודי)</button><button id="dlData" disabled>ב. שמירת הקובץ המקודד</button></div>
+<p>את קובץ המפתח שומרים במקום מוגן ולא מעלים לשום מקום. בלעדיו אי אפשר להחזיר את הפרטים.</p>
+<label for="prompt">נוסח לצרף לבקשה בקלוד:</label>
+<textarea id="prompt" readonly></textarea><button class="alt" id="copyP">העתקת הנוסח</button></section>
+</div>
+
+<div id="dec" hidden>
+<section><h2>קובץ המפתח</h2><input type="file" id="keyD" accept=".json" aria-label="קובץ המפתח"><div id="keyDMsg"></div></section>
+<section><h2>קובץ שהתקבל מקלוד</h2><p>Excel, Word, PowerPoint, CSV, HTML או טקסט. העיצוב, הנוסחאות והתרשימים נשמרים.</p>
+<input type="file" id="fileD" accept=".xlsx,.xlsm,.docx,.pptx,.csv,.txt,.md,.html,.htm" aria-label="קובץ שהתקבל מקלוד">
+<div class="row"><button id="runD">החזרת הפרטים ושמירה</button></div><div id="outD"></div></section>
+<section><h2>או הדבקת טקסט</h2><textarea id="txt" aria-label="טקסט עם קודים"></textarea>
+<div class="row"><button id="runT">החזרת הפרטים בטקסט</button><button class="alt" id="copyT">העתקה</button></div><div id="outT"></div></section>
+</div>
+</main>
+<script>/*XLSX*/</script>
+<script>/*JSZIP*/</script>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const say=(id,cls,t)=>{const e=$(id);e.textContent='';if(t){const d=document.createElement('div');d.className='msg '+cls;d.textContent=t;e.append(d)}};
+const KINDS={PN:'מספר מטופל',LN:'שם משפחה',FN:'שם פרטי',ID:'ת"ז',NM:'שם מלא',OT:'אדם/גורם אחר'};
+const ACTIONS={keep:'להשאיר',PN:'קוד: מספר מטופל',LN:'קוד: שם משפחה',FN:'קוד: שם פרטי',ID:'קוד: ת"ז',NM:'קוד: שם מלא',OT:'קוד: אדם/גורם אחר',year:'להשאיר שנה בלבד',drop:'למחוק'};
+const norm=s=>String(s??'').replace(/[^\p{L}\p{N}]/gu,'').toLowerCase();
+const EXACT={
+ PN:['מספרמטופל','מסמטופל','מסמטופלים','מטופלמספר','קודמטופל','מספרלקוח','מסלקוח','קודלקוח','מספרתיק','מסתיק','patientid','patientnumber','patientno'],
+ LN:['שםמשפחה','שמשפחה','משפחה','שםמשפחהמטופל','שםמשפחהלקוח','lastname','surname'],
+ FN:['שםפרטי','שפרטי','פרטי','שםפרטימטופל','שםפרטילקוח','firstname'],
+ ID:['תז','מספרתז','מסתז','תזמטופל','תזלקוח','תעודתזהות','תתזהות','מספרזהות','מסזהות','מספרתעודתזהות','זהות','דרכון','מספרדרכון','idnumber','nationalid'],
+ NM:['שםמלא','שםמטופל','שםהמטופל','שםלקוח','שםהלקוח','מטופל','לקוח','שם','שםמשפחהופרטי','שםמשפחהושםפרטי','שםפרטיומשפחה','fullname','patientname','name'],
+ OT:['עובדזר','שםעובדזר','בןמשפחה','שםבןמשפחה','שםמזמין','מסמזמין','מספרמזמין','אישקשר','שםאישקשר']};
+const isFlag=v=>/^(|כן|לא|yes|no|true|false|[01vx✓])$/i.test(v);
+function guess(h){const n=norm(h);for(const k in EXACT)if(EXACT[k].includes(n))return k;
+ if(/לידה|birth|dob/.test(n))return'year';
+ if(/טלפון|נייד|סלולר|פקס|מייל|דואל|דואר|כתובת|רחוב|מיקוד|הערות|הערה|פרטיהפנייה|פרטיהפניה|זהות|דרכון|אשראי|חשבוןבנק|phone|mobile|email|address|street|notes|comment/.test(n)||/^(תז|שםמשפחה|שםפרטי)/.test(n))return'drop';
+ return'keep'}
+
+/* ---------- key ---------- */
+const TAGCH='ABCDEFGHJKLMNPQRSTUVWXYZ';
+const rnd=n=>{const a=new Uint32Array(1);crypto.getRandomValues(a);return a[0]%n};
+const newKey=()=>({type:'patient-coder-key',version:1,tag:Array.from({length:3},()=>TAGCH[rnd(24)]).join(''),next:1,persons:{},codes:{}});
+/* persons: identity key -> number.  codes: code -> original value */
+async function readKey(f){let k;try{k=JSON.parse(await f.text())}catch{}
+ if(!k||k.type!=='patient-coder-key'||!k.codes||!k.persons)throw Error('זה אינו קובץ מפתח של הכלי הזה.');return k}
+const patients=k=>Object.keys(k.persons).filter(i=>!i.startsWith('OT:')).length;
+const isBlank=v=>v===''||/^\s*$/.test(v);
+const isTotal=v=>/^\s*(סה["״'׳]*כ|סך הכל|total)/i.test(v);
+const normId=v=>{const s=v.trim();return /^\d{5,8}$/.test(s)?s.padStart(9,'0'):s};
+const fakeId=v=>/^(\d)\1*$/.test(v);
+
+/* Same patient number -> same person. Without one: ID, then name. */
+function identity(o){if(o.PN)return'PN:'+o.PN;if(o.ID&&!fakeId(o.ID))return'ID:'+o.ID;
+ const n=[o.LN,o.FN,o.NM].filter(Boolean).join('|');return n?'N:'+n:(o.ID?'ID:'+o.ID:null)}
+
+/* ---------- reading ---------- */
+let KEY=null,WB=null,D1904=false,AOA=null,COLS=[],OUT=null;
+function decode(buf){const u=new Uint8Array(buf);
+ if(u[0]===0xFF&&u[1]===0xFE)return new TextDecoder('utf-16le').decode(u);
+ if(u[0]===0xFE&&u[1]===0xFF)return new TextDecoder('utf-16be').decode(u);
+ try{return new TextDecoder('utf-8',{fatal:true}).decode(u)}catch{return new TextDecoder('windows-1255').decode(u)}}
+function readWb(buf){const u=new Uint8Array(buf);
+ const bin=(u[0]===0x50&&u[1]===0x4B)||(u[0]===0xD0&&u[1]===0xCF);
+ return bin?XLSX.read(u,{type:'array',cellNF:true,cellText:true}):XLSX.read(decode(buf),{type:'string',raw:true})}
+/* Real text of a cell. Numbers use the full value unless formatted with leading zeros. */
+function text(c){if(!c||c.v==null)return'';
+ if(c.t==='n'){if(c.z&&/^0+$/.test(c.z)&&c.w)return c.w.trim();return String(c.v)}
+ return String(c.v).replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g,'').replace(/\u00a0/g,' ').trim()}
+function shown(c){return c?(c.w??text(c)):''}
+function loadSheet(){const ws=WB.Sheets[$('sheet').value];AOA=[];
+ if(ws&&ws['!ref']){const r=XLSX.utils.decode_range(ws['!ref']);
+  for(let i=r.s.r;i<=r.e.r;i++){const row=[];for(let j=r.s.c;j<=r.e.c;j++){const c=ws[XLSX.utils.encode_cell({r:i,c:j})];if(c&&c.v!=null&&c.t!=='z')row[j-r.s.c]=c}AOA.push(row)}}
+ let best=0,score=0;AOA.slice(0,40).forEach((row,i)=>{const s=new Set(row.map(c=>guess(text(c))).filter(g=>KINDS[g])).size;if(s>score){score=s;best=i}});
+ if(!score)best=Math.max(0,AOA.findIndex(r=>r.filter(Boolean).length>1));
+ $('hdr').value=best+1;$('hdr').max=AOA.length;showCols()}
+function showCols(){resetOut();const h=+$('hdr').value-1,head=AOA[h],tb=$('cols');tb.textContent='';COLS=[];
+ $('colsBox').hidden=!head;if(!head)return;
+ const w=AOA.slice(h).reduce((m,r)=>Math.max(m,r.length),0);
+ for(let j=0;j<w;j++){const ex=AOA.slice(h+1).find(r=>text(r[j])!=='');const name=text(head[j]);if(!ex&&!name)continue;
+  const col={j,name:name||'עמודה '+(j+1),act:name?guess(name):'drop'};
+  if(col.act==='OT'&&AOA.slice(h+1).every(r=>isFlag(text(r[j]))))col.act='keep'; /* yes/no column, not a name */
+ COLS.push(col);
+  const tr=tb.insertRow();tr.className=KINDS[col.act]?'code':col.act;
+  tr.insertCell().textContent=col.name;const e=tr.insertCell();e.className='ex';e.textContent=ex?shown(ex[j]):'';
+  const s=document.createElement('select');s.setAttribute('aria-label','פעולה: '+col.name);
+  for(const a in ACTIONS)s.add(new Option(ACTIONS[a],a,false,a===col.act));
+  s.onchange=()=>{col.act=s.value;tr.className=KINDS[s.value]?'code':s.value;resetOut()};tr.insertCell().append(s)}
+ const missing=['PN','LN','FN','ID'].filter(k=>!COLS.some(c=>c.act===k));
+ say('fileEMsg',missing.length?'warn':'ok',`${AOA.length-h-1} שורות נתונים.`+(missing.length?`\nלא זוהו אוטומטית: ${missing.map(k=>KINDS[k]).join(', ')}. יש לבדוק את שורת הכותרות ולבחור בטבלה.`:' ארבעת השדות המזהים זוהו.'))}
+function resetOut(){OUT=null;$('outE').hidden=true}
+
+/* ---------- encoding ---------- */
+function yearOf(c){if(!c)return null;
+ if(c.t==='n'){if(c.v>=1900&&c.v<=2100&&Number.isInteger(c.v)&&!(c.z&&XLSX.SSF.is_date(c.z)))return c.v;
+  const d=c.z&&XLSX.SSF.is_date(c.z)&&XLSX.SSF.parse_date_code(c.v,{date1904:D1904});return d?d.y:null}
+ const t=text(c);let m=t.match(/(?:^|\D)((?:19|20)\d\d)(?:\D|$)/);if(m)return+m[1];
+ m=t.match(/^\d{1,2}[.\/-]\d{1,2}[.\/-](\d\d)$/);if(m){const y=+m[1];return y>new Date().getFullYear()%100?1900+y:2000+y}return null}
+function validTz(s){s=s.padStart(9,'0');let t=0;for(let i=0;i<9;i++){let d=+s[i]*(i%2+1);t+=d>9?d-9:d}return t%10===0}
+function encode(){
+ const key=KEY?structuredClone(KEY):newKey(),h=+$('hdr').value-1,rows=AOA.slice(h+1).filter(r=>r.some(c=>text(c)!==''));
+ const idc=COLS.filter(c=>KINDS[c.act]&&c.act!=='OT');
+ const val=(c,r)=>{const t=text(r[c.j]);return isBlank(t)||isTotal(t)?'':c.act==='ID'?normId(t):t};
+ const ids=rows.map(r=>{const o={};for(const c of idc)o[c.act]??='',o[c.act]||=val(c,r);return identity(o)});
+ /* Other people are coded by value: same text, same code. */
+ const others=rows.flatMap(r=>COLS.filter(c=>c.act==='OT').map(c=>val(c,r)).filter(Boolean).map(v=>'OT:'+v));
+ /* Numbers are assigned in random order so a sorted export reveals nothing. */
+ const fresh=[...new Set([...ids,...others])].filter(i=>i!==null&&!Object.hasOwn(key.persons,i));
+ for(let i=fresh.length-1;i>0;i--){const j=rnd(i+1);[fresh[i],fresh[j]]=[fresh[j],fresh[i]]}
+ for(const i of fresh)key.persons[i]=key.next++;
+ const codeFor=(kind,num,v)=>{const base=`${kind}-${key.tag}-${String(num).padStart(5,'0')}`;
+  for(let n=1;;n++){const c=n===1?base:base+'v'+n;if(!Object.hasOwn(key.codes,c)){key.codes[c]=v;return c}if(key.codes[c]===v)return c}};
+ const secret=new Set();rows.forEach(r=>idc.forEach(c=>{const v=val(c,r);if((c.act==='ID'||c.act==='PN')&&/^\d{5,}$/.test(v)){secret.add(v);secret.add(v.replace(/^0+/,''))}}));
+ const outCols=COLS.filter(c=>c.act!=='drop'),leaks={},ws={};let badYear=0;
+ const put=(r,c,cell)=>ws[XLSX.utils.encode_cell({r,c})]=cell;
+ outCols.forEach((c,x)=>put(0,x,{t:'s',v:c.name}));
+ rows.forEach((r,y)=>{
+  const names=new Set(idc.filter(c=>'LN FN NM'.includes(c.act)).flatMap(c=>val(c,r).split(/[^\p{L}]+/u)).filter(t=>t.length>1));
+  outCols.forEach((c,x)=>{const cell=r[c.j],t=text(cell);if(t==='')return;
+   if(KINDS[c.act]){const v=val(c,r);put(y+1,x,{t:'s',v:v?codeFor(c.act,key.persons[c.act==='OT'?'OT:'+v:ids[y]],v):t});return}
+   if(c.act==='year'){const yr=yearOf(cell);if(yr)put(y+1,x,{t:'n',v:yr});else badYear++;return}
+   const n={t:cell.t,v:cell.v};if(cell.t==='s'&&/^-?(0|[1-9]\d{0,11})(\.\d+)?$/.test(t)){n.t='n';n.v=+t}if(cell.t==='n'&&cell.z)n.z=cell.z;if(cell.t==='e')n.w=cell.w;put(y+1,x,n);
+   const isDate=cell.t==='n'&&cell.z&&XLSX.SSF.is_date(cell.z);
+   if(!isDate&&(t.split(/[^\p{L}]+/u).some(w=>names.has(w)||(w.length>3&&/^[ולבמהש]/.test(w)&&names.has(w.slice(1))))
+     ||(t.match(/\d{5,}/g)||[]).some(d=>secret.has(d)||(d.length===9&&validTz(d)))
+     ||/(?:^|\D)0\d{1,2}-?\d{3}-?\d{4}(?:\D|$)/.test(t)||/\S@\S+\.\S/.test(t)))leaks[c.name]=(leaks[c.name]||0)+1})});
+ ws['!ref']=XLSX.utils.encode_range({s:{r:0,c:0},e:{r:rows.length,c:Math.max(0,outCols.length-1)}});
+ ws['!cols']=outCols.map(()=>({wch:16}));
+ const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'נתונים');wb.Workbook={Views:[{RTL:true}],WBProps:{date1904:D1904}};
+ return{key,wb,leaks,badYear,rows:rows.length,people:new Set(ids.filter(i=>i!==null)).size,orphans:ids.filter(i=>i===null).length}}
+
+/* ---------- decoding ---------- */
+const CODE=/(?<![A-Za-z0-9])(PN|LN|FN|ID|NM|OT)-([A-Z]{3})-(\d{5,})(v\d+)?(?![A-Za-z0-9])/g;
+const xmlEsc=s=>s.replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
+function restore(s,key,st,esc=x=>x){return s.replace(CODE,m=>{if(Object.hasOwn(key.codes,m)){st.done++;return esc(key.codes[m])}st.unknown.add(m);return m})}
+function report(st){const u=[...st.unknown];let t=`הוחזרו ${st.done} פרטים.`;
+ if(st.split)t+=`\n${st.split} קודים נשארו כי העיצוב מפצל אותם באמצע. יש לאתר אותם בקובץ ולהמיר בתיבת הטקסט.`;
+ if(u.length)t+=`\n${u.length} קודים לא נמצאו במפתח (למשל ${u.slice(0,3).join(', ')}). ייתכן שנבחר קובץ מפתח אחר או ישן.`;
+ if(!st.done&&!u.length&&!st.split)t='לא נמצאו קודים.';
+ return[u.length||st.split||!st.done?'warn':'ok',t]}
+async function restoreFile(f,key,st){const ext=f.name.split('.').pop().toLowerCase(),buf=await f.arrayBuffer();
+ if(['xlsx','xlsm','docx','pptx'].includes(ext)){const z=await JSZip.loadAsync(buf);
+  for(const p of Object.keys(z.files)){if(!/\.(xml|rels|vml)$/i.test(p))continue;let s=await z.file(p).async('string');
+   /* inside a formula a quote must be doubled */
+   if(/^xl\//.test(p))s=s.replace(/<f(?:\s[^>]*)?>[^<]*<\/f>/g,m=>restore(m,key,st,v=>xmlEsc(v.replace(/"/g,'""'))));
+   s=restore(s,key,st,xmlEsc);
+   if(/^(word|ppt)\//.test(p))st.split+=[...s.replace(/<\/(?:w|a):p>/g,'\n').replace(/<[^>]+>/g,'').matchAll(CODE)].filter(m=>!st.unknown.has(m[0])).length;
+   z.file(p,s)}
+  return z.generateAsync({type:'blob',compression:'DEFLATE'})}
+ const t=decode(buf);
+ /* quote CSV fields whose restored value needs it */
+ if(ext==='csv'){const fixed=t.replace(/("(?:[^"]|"")*")|([^,\r\n"]+)/g,(m,q)=>{if(q)return restore(m,key,st,v=>v.replace(/"/g,'""'));
+   const o=restore(m,key,st);return o!==m&&/[",\n]/.test(o)?'"'+o.replace(/"/g,'""')+'"':o});
+  return new Blob(['\ufeff'+fixed.replace(/^\ufeff/,'')],{type:'text/csv'})}
+ return new Blob([restore(t,key,st,/^html?$/.test(ext)?xmlEsc:undefined)],{type:'text/plain'})}
+
+/* ---------- UI ---------- */
+function save(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
+const stamp=()=>{const d=new Date(),p=n=>String(n).padStart(2,'0');return`${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}`};
+const copy=async id=>{$(id).select();try{await navigator.clipboard.writeText($(id).value)}catch{document.execCommand('copy')}};
+$('prompt').value='בקובץ המצורף הפרטים המזהים של המטופלים הוחלפו בקודים, למשל PN-ABC-00001 (מספר מטופל), LN-ABC-00001 (שם משפחה), FN-ABC-00001 (שם פרטי), ID-ABC-00001 (ת"ז), OT-ABC-00009 (אדם או גורם אחר). אותו מספר סידורי מציין אותו מטופל.\nיש להעתיק את הקודים בדיוק כפי שהם: לא לקצר, לא לתרגם, לא לפצל ולא להמציא קודים. כשמתייחסים למטופל מסוים, יש לציין את הקוד המלא שלו.\nאת התוצאה יש להפיק כקובץ Excel או Word, לא PDF או תמונה.\n\nהניתוח המבוקש: ';
+for(const[a,b]of[['E','D'],['D','E']])$('tab'+a).onclick=()=>{$('tab'+a).setAttribute('aria-selected',true);$('tab'+b).setAttribute('aria-selected',false);$('enc').hidden=a!=='E';$('dec').hidden=a!=='D'};
+$('keyE').onchange=async e=>{KEY=null;resetOut();const f=e.target.files[0];if(!f)return say('keyEMsg');try{KEY=await readKey(f);say('keyEMsg','ok',`המפתח נטען: ${patients(KEY)} מטופלים.`)}catch(x){e.target.value='';say('keyEMsg','err',x.message)}};
+$('fileE').onchange=async e=>{const f=e.target.files[0];resetOut();$('colsBox').hidden=$('sheetRow').hidden=true;say('fileEMsg');if(!f)return;
+ try{WB=readWb(await f.arrayBuffer());D1904=!!WB.Workbook?.WBProps?.date1904;const s=$('sheet');s.textContent='';WB.SheetNames.forEach(n=>s.add(new Option(n,n)));$('sheetRow').hidden=false;loadSheet()}
+ catch(x){say('fileEMsg','err','לא ניתן לקרוא את הקובץ. אם הוא מוגן בסיסמה, יש לשמור עותק ללא סיסמה. ('+x.message+')')}};
+$('sheet').onchange=loadSheet;$('hdr').onchange=showCols;
+$('run').onclick=()=>{
+ if(!COLS.some(c=>KINDS[c.act]))return alert('לא נבחרה אף עמודה להמרה לקודים.');
+ OUT=encode();const l=Object.entries(OUT.leaks);
+ let t=`${OUT.rows} שורות, ${OUT.people} מטופלים.`;if(OUT.badYear)t+=`\n${OUT.badYear} תאריכים לא זוהו ונמחקו.`;
+ if(OUT.orphans)t+=`\n${OUT.orphans} שורות ללא פרטי מטופל.`;
+ if(l.length)t+=`\nשימו לב: ייתכן שנשארו פרטים מזהים בעמודות: ${l.map(([n,c])=>`${n} (${c} תאים)`).join(', ')}. מומלץ לסמן אותן "למחוק" ולהמיר שוב.`;
+ say('outMsg',l.length||OUT.badYear?'warn':'ok',t);$('dlData').disabled=true;$('outE').hidden=false;$('outE').scrollIntoView({behavior:'smooth'})};
+$('dlKey').onclick=()=>{KEY=OUT.key;save(new Blob([JSON.stringify(OUT.key)],{type:'application/json'}),`סודי-מפתח-לא-להעלות_${stamp()}.json`);$('dlData').disabled=false};
+$('dlData').onclick=()=>save(new Blob([XLSX.write(OUT.wb,{type:'array',bookType:'xlsx',compression:true})]),`נתונים-מקודדים_${stamp()}.xlsx`);
+let DK=null;
+$('keyD').onchange=async e=>{DK=null;const f=e.target.files[0];if(!f)return say('keyDMsg');try{DK=await readKey(f);say('keyDMsg','ok',`המפתח נטען: ${patients(DK)} מטופלים.`)}catch(x){e.target.value='';say('keyDMsg','err',x.message)}};
+$('runD').onclick=async()=>{const f=$('fileD').files[0];if(!DK||!f)return say('outD','err','יש לבחור קובץ מפתח וקובץ להמרה.');
+ const st={done:0,split:0,unknown:new Set()};try{const b=await restoreFile(f,DK,st);say('outD',...report(st));if(st.done)save(b,'עם-פרטים_'+f.name)}catch(x){say('outD','err','לא ניתן לקרוא את הקובץ. ('+x.message+')')}};
+$('runT').onclick=()=>{if(!DK)return say('outT','err','יש לבחור קובץ מפתח.');const st={done:0,split:0,unknown:new Set()};$('txt').value=restore($('txt').value,DK,st);say('outT',...report(st))};
+$('copyP').onclick=()=>copy('prompt');$('copyT').onclick=()=>copy('txt');
+</script></body></html>
