@@ -40,6 +40,21 @@ assert.deepEqual(acts.filter(a=>a[1]!=='keep').map(a=>a[1]),['PN','LN','FN','ID'
 await p.click('#run');console.log(await p.textContent('#outMsg'));const k3=await dl('#dlKey','key3.json'),x3=await dl('#dlData','enc3.xlsx'),e3=await read(x3);console.log(e3);
 assert.equal(e3[0].length,27);assert(!/כהן|דנה|לוי|נועה|רות|משה|12345678/.test(JSON.stringify(e3)));assert.equal(e3[1][7],45000);
 const i=e3[0].indexOf('שם מזמין');assert.equal(e3[1][i],e3[2][i]);
+// Excel variants seen in real exports
+const vary=(name,js)=>mk(js,name);
+const H5=['מספר מטופל','ש.משפחה','ש.פרטי',"ת''ז",'שעות'];
+const put=`const ws=XLSX.utils.aoa_to_sheet([${JSON.stringify(H5)},[900,'כהן','דנה',12345678,20],[901,'לוי','נועה','000000026',10]]);const wb=XLSX.utils.book_new();const out=t=>Array.from(new Uint8Array(XLSX.write(wb,{type:'array',bookType:t})));`;
+const variants={'huge.xlsx':"ws['!ref']='A1:XFD1048576';XLSX.utils.book_append_sheet(wb,ws,'S');const z=await JSZip.loadAsync(new Uint8Array((ws['!ref']='A1:E3',out('xlsx'))));const n='xl/worksheets/sheet1.xml';z.file(n,(await z.file(n).async('string')).replace(/<dimension ref=\"[^\"]+\"/,'<dimension ref=\"A1:XFD1048576\"'));return Array.from(await z.generateAsync({type:'uint8array'}))",
+'emptyfirst.xlsx':"XLSX.utils.book_append_sheet(wb,{},'ריק');XLSX.utils.book_append_sheet(wb,ws,'S');return out('xlsx')",
+'far.xlsx':"ws.A1048576={t:'s',v:' '};ws['!ref']='A1:E1048576';XLSX.utils.book_append_sheet(wb,ws,'S');return out('xlsx')",
+'old.xls':"XLSX.utils.book_append_sheet(wb,ws,'S');return out('biff8')",'BIN.XLSB':"XLSX.utils.book_append_sheet(wb,ws,'S');return out('xlsb')"};
+for(const[n,js]of Object.entries(variants)){const f=await vary(n,`(async()=>{${put}${js}})()`);await p.reload();await p.setInputFiles('#fileE',f);
+ await p.waitForFunction(()=>/2 שורות נתונים. ארבעת/.test(document.querySelector('#fileEMsg').textContent),null,{timeout:10000}).catch(()=>{throw Error('variant '+n)});
+ await p.click('#run');assert.match(await p.textContent('#outMsg'),/2 שורות, 2 מטופלים/,n)}
+const locked=await mk(()=>{const c=XLSX.CFB.utils.cfb_new();for(const n of['EncryptionInfo','EncryptedPackage'])XLSX.CFB.utils.cfb_add(c,'/'+n,new Uint8Array(64).fill(4));return Array.from(XLSX.CFB.write(c,{type:'array'}))},'locked.xlsx');
+await p.setInputFiles('#fileE',locked);await p.waitForSelector('#fileEMsg .err');console.log(await p.textContent('#fileEMsg'));
+// drag and drop
+await p.reload();await p.evaluate(a=>{const d=new DataTransfer();d.items.add(new File([new Uint8Array(a)],'x.xlsx'));dispatchEvent(new DragEvent('drop',{dataTransfer:d,cancelable:true}))},[...fs.readFileSync(real)]);await p.waitForSelector('#cols tr');assert.equal(await p.locator('#boot').count(),0);
 // Office files with formulas, styles and a chart, restored in place
 require('child_process').execFileSync('python3',['-c',`
 import sys,openpyxl,docx

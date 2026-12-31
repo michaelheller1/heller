@@ -30,10 +30,12 @@ tr.code{background:#e3f2ee}tr.drop,tr.year{background:#fdf1dc}
 .ok{background:#e3f2ee}.warn{background:#fdf1dc}.err{background:#fbe3e0}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:10px 0}
 [hidden]{display:none!important}
+body.drag main{outline:3px dashed #0f5c6e}
 </style>
 </head>
 <body><main>
 <h1>קידוד פרטי מטופלים</h1>
+<div id="boot" class="msg err">הכלי לא הופעל. יש לשמור את הקובץ במחשב ולפתוח אותו משם ב-Chrome או Edge מעודכן, ולא מתוך תצוגה מקדימה.</div>
 <p class="sub">הכול מתבצע במחשב שלך. הדף חסום מגישה לאינטרנט ולא שולח דבר.</p>
 <div class="tabs" role="tablist">
 <button role="tab" id="tabE" aria-selected="true">1. המרה לקודים</button>
@@ -44,8 +46,9 @@ tr.code{background:#e3f2ee}tr.drop,tr.year{background:#fdf1dc}
 <section><h2>קובץ מפתח קיים</h2>
 <p>בפעם הראשונה אין מה לבחור. בפעמים הבאות יש לבחור את קובץ המפתח האחרון, כדי שכל מטופל יקבל שוב את אותו קוד.</p>
 <input type="file" id="keyE" accept=".json" aria-label="קובץ מפתח קיים"><div id="keyEMsg"></div></section>
-<section><h2>הקובץ מהמערכת</h2>
-<input type="file" id="fileE" accept=".xlsx,.xls,.xlsm,.csv,.txt" aria-label="הקובץ מהמערכת">
+<section><h2>קובץ האקסל מהמערכת</h2>
+<p>אפשר לבחור קובץ או לגרור אותו לכאן: xlsx, xls, xlsm, xlsb או csv.</p>
+<input type="file" id="fileE" aria-label="הקובץ מהמערכת">
 <div class="row" id="sheetRow" hidden>
 <label>גיליון <select id="sheet"></select></label>
 <label>שורת הכותרות <input type="number" id="hdr" min="1"></label></div>
@@ -64,7 +67,7 @@ tr.code{background:#e3f2ee}tr.drop,tr.year{background:#fdf1dc}
 <div id="dec" hidden>
 <section><h2>קובץ המפתח</h2><input type="file" id="keyD" accept=".json" aria-label="קובץ המפתח"><div id="keyDMsg"></div></section>
 <section><h2>קובץ שהתקבל מקלוד</h2><p>Excel, Word, PowerPoint, CSV, HTML או טקסט. העיצוב, הנוסחאות והתרשימים נשמרים.</p>
-<input type="file" id="fileD" accept=".xlsx,.xlsm,.docx,.pptx,.csv,.txt,.md,.html,.htm" aria-label="קובץ שהתקבל מקלוד">
+<input type="file" id="fileD" aria-label="קובץ שהתקבל מקלוד">
 <div class="row"><button id="runD">החזרת הפרטים ושמירה</button></div><div id="outD"></div></section>
 <section><h2>או הדבקת טקסט</h2><textarea id="txt" aria-label="טקסט עם קודים"></textarea>
 <div class="row"><button id="runT">החזרת הפרטים בטקסט</button><button class="alt" id="copyT">העתקה</button></div><div id="outT"></div></section>
@@ -117,20 +120,25 @@ function decode(buf){const u=new Uint8Array(buf);
  try{return new TextDecoder('utf-8',{fatal:true}).decode(u)}catch{return new TextDecoder('windows-1255').decode(u)}}
 function readWb(buf){const u=new Uint8Array(buf);
  const bin=(u[0]===0x50&&u[1]===0x4B)||(u[0]===0xD0&&u[1]===0xCF);
- return bin?XLSX.read(u,{type:'array',cellNF:true,cellText:true}):XLSX.read(decode(buf),{type:'string',raw:true})}
+ return bin?XLSX.read(u,{type:'array',cellNF:true,cellText:true,codepage:1255}):XLSX.read(decode(buf),{type:'string',raw:true})}
 /* Real text of a cell. Numbers use the full value unless formatted with leading zeros. */
 function text(c){if(!c||c.v==null)return'';
  if(c.t==='n'){if(c.z&&/^0+$/.test(c.z)&&c.w)return c.w.trim();return String(c.v)}
  return String(c.v).replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g,'').replace(/\u00a0/g,' ').trim()}
 function shown(c){return c?(c.w??text(c)):''}
-function loadSheet(){const ws=WB.Sheets[$('sheet').value];AOA=[];
- if(ws&&ws['!ref']){const r=XLSX.utils.decode_range(ws['!ref']);
-  for(let i=r.s.r;i<=r.e.r;i++){const row=[];for(let j=r.s.c;j<=r.e.c;j++){const c=ws[XLSX.utils.encode_cell({r:i,c:j})];if(c&&c.v!=null&&c.t!=='z')row[j-r.s.c]=c}AOA.push(row)}}
- let best=0,score=0;AOA.slice(0,40).forEach((row,i)=>{const s=new Set(row.map(c=>guess(text(c))).filter(g=>KINDS[g])).size;if(s>score){score=s;best=i}});
- if(!score)best=Math.max(0,AOA.findIndex(r=>r.filter(Boolean).length>1));
- $('hdr').value=best+1;$('hdr').max=AOA.length;showCols()}
+/* Walk the cells that exist, not the declared range: exports often declare a million rows. */
+function grid(ws){const a=[];if(ws)for(const k in ws){if(k[0]==='!')continue;const c=ws[k];if(!c||c.v==null||c.t==='z'||text(c)==='')continue;const p=XLSX.utils.decode_cell(k);(a[p.r]??=[])[p.c]=c}
+ for(let i=0;i<a.length;i++)a[i]??=[];return a}
+function findHeader(a){let best=0,score=0;a.slice(0,40).forEach((row,i)=>{const s=new Set(row.map(c=>guess(text(c))).filter(g=>KINDS[g])).size;if(s>score){score=s;best=i}});
+ if(!score)best=Math.max(0,a.findIndex(r=>r.filter(Boolean).length>1));return{best,score}}
+function loadSheet(){AOA=grid(WB.Sheets[$('sheet').value]);
+ if(!AOA.length){resetOut();$('colsBox').hidden=true;return say('fileEMsg','warn','הגיליון שנבחר ריק. יש לבחור גיליון אחר.')}
+ $('hdr').value=findHeader(AOA).best+1;$('hdr').max=AOA.length;showCols()}
+/* Start on the sheet that looks most like the patient list. */
+function bestSheet(){let name=null,top=-1;for(const n of WB.SheetNames){const g=grid(WB.Sheets[n]);if(!g.length)continue;const k=findHeader(g).score;if(k>top){top=k;name=n}}return name}
 function showCols(){resetOut();const h=+$('hdr').value-1,head=AOA[h],tb=$('cols');tb.textContent='';COLS=[];
  $('colsBox').hidden=!head;if(!head)return;
+ const count=AOA.slice(h+1).filter(r=>r.length).length;
  const w=AOA.slice(h).reduce((m,r)=>Math.max(m,r.length),0);
  for(let j=0;j<w;j++){const ex=AOA.slice(h+1).find(r=>text(r[j])!=='');const name=text(head[j]);if(!ex&&!name)continue;
   const col={j,name:name||'עמודה '+(j+1),act:name?guess(name):'drop'};
@@ -142,7 +150,7 @@ function showCols(){resetOut();const h=+$('hdr').value-1,head=AOA[h],tb=$('cols'
   for(const a in ACTIONS)s.add(new Option(ACTIONS[a],a,false,a===col.act));
   s.onchange=()=>{col.act=s.value;tr.className=KINDS[s.value]?'code':s.value;resetOut()};tr.insertCell().append(s)}
  const missing=['PN','LN','FN','ID'].filter(k=>!COLS.some(c=>c.act===k));
- say('fileEMsg',missing.length?'warn':'ok',`${AOA.length-h-1} שורות נתונים.`+(missing.length?`\nלא זוהו אוטומטית: ${missing.map(k=>KINDS[k]).join(', ')}. יש לבדוק את שורת הכותרות ולבחור בטבלה.`:' ארבעת השדות המזהים זוהו.'))}
+ say('fileEMsg',missing.length?'warn':'ok',`${count} שורות נתונים.`+(missing.length?`\nלא זוהו אוטומטית: ${missing.map(k=>KINDS[k]).join(', ')}. יש לבדוק את שורת הכותרות ולבחור בטבלה.`:' ארבעת השדות המזהים זוהו.'))}
 function resetOut(){OUT=null;$('outE').hidden=true}
 
 /* ---------- encoding ---------- */
@@ -185,7 +193,7 @@ function encode(){
  return{key,wb,leaks,badYear,rows:rows.length,people:new Set(ids.filter(i=>i!==null)).size,orphans:ids.filter(i=>i===null).length}}
 
 /* ---------- decoding ---------- */
-const CODE=/(?<![A-Za-z0-9])(PN|LN|FN|ID|NM|OT)-([A-Z]{3})-(\d{5,})(v\d+)?(?![A-Za-z0-9])/g;
+const CODE=/\b(PN|LN|FN|ID|NM|OT)-([A-Z]{3})-(\d{5,})(v\d+)?(?![A-Za-z0-9])/g;
 const xmlEsc=s=>s.replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
 function restore(s,key,st,esc=x=>x){return s.replace(CODE,m=>{if(Object.hasOwn(key.codes,m)){st.done++;return esc(key.codes[m])}st.unknown.add(m);return m})}
 function report(st){const u=[...st.unknown];let t=`הוחזרו ${st.done} פרטים.`;
@@ -202,6 +210,7 @@ async function restoreFile(f,key,st){const ext=f.name.split('.').pop().toLowerCa
    if(/^(word|ppt)\//.test(p))st.split+=[...s.replace(/<\/(?:w|a):p>/g,'\n').replace(/<[^>]+>/g,'').matchAll(CODE)].filter(m=>!st.unknown.has(m[0])).length;
    z.file(p,s)}
   return z.generateAsync({type:'blob',compression:'DEFLATE'})}
+ const u=new Uint8Array(buf);if(ext==='xlsb'||(u[0]===0xD0&&u[1]===0xCF)||(u[0]===0x50&&u[1]===0x4B))throw Error('יש לשמור את הקובץ מחדש בפורמט xlsx או docx');
  const t=decode(buf);
  /* quote CSV fields whose restored value needs it */
  if(ext==='csv'){const fixed=t.replace(/("(?:[^"]|"")*")|([^,\r\n"]+)/g,(m,q)=>{if(q)return restore(m,key,st,v=>v.replace(/"/g,'""'));
@@ -216,9 +225,18 @@ const copy=async id=>{$(id).select();try{await navigator.clipboard.writeText($(i
 $('prompt').value='בקובץ המצורף הפרטים המזהים של המטופלים הוחלפו בקודים, למשל PN-ABC-00001 (מספר מטופל), LN-ABC-00001 (שם משפחה), FN-ABC-00001 (שם פרטי), ID-ABC-00001 (ת"ז), OT-ABC-00009 (אדם או גורם אחר). אותו מספר סידורי מציין אותו מטופל.\nיש להעתיק את הקודים בדיוק כפי שהם: לא לקצר, לא לתרגם, לא לפצל ולא להמציא קודים. כשמתייחסים למטופל מסוים, יש לציין את הקוד המלא שלו.\nאת התוצאה יש להפיק כקובץ Excel או Word, לא PDF או תמונה.\n\nהניתוח המבוקש: ';
 for(const[a,b]of[['E','D'],['D','E']])$('tab'+a).onclick=()=>{$('tab'+a).setAttribute('aria-selected',true);$('tab'+b).setAttribute('aria-selected',false);$('enc').hidden=a!=='E';$('dec').hidden=a!=='D'};
 $('keyE').onchange=async e=>{KEY=null;resetOut();const f=e.target.files[0];if(!f)return say('keyEMsg');try{KEY=await readKey(f);say('keyEMsg','ok',`המפתח נטען: ${patients(KEY)} מטופלים.`)}catch(x){e.target.value='';say('keyEMsg','err',x.message)}};
+const why=x=>/password|encrypt/i.test(x.message)?'הקובץ מוצפן: הוא מוגן בסיסמה או בתווית רגישות של הארגון. יש לפתוח אותו באקסל, להסיר את ההגנה ולשמור עותק.':'לא ניתן לקרוא את הקובץ. יש לפתוח אותו באקסל, לבחור "שמירה בשם" בסוג "חוברת עבודה של Excel ‏(xlsx)" ולנסות שוב.\nפרטי השגיאה: '+x.message;
 $('fileE').onchange=async e=>{const f=e.target.files[0];resetOut();$('colsBox').hidden=$('sheetRow').hidden=true;say('fileEMsg');if(!f)return;
- try{WB=readWb(await f.arrayBuffer());D1904=!!WB.Workbook?.WBProps?.date1904;const s=$('sheet');s.textContent='';WB.SheetNames.forEach(n=>s.add(new Option(n,n)));$('sheetRow').hidden=false;loadSheet()}
- catch(x){say('fileEMsg','err','לא ניתן לקרוא את הקובץ. אם הוא מוגן בסיסמה, יש לשמור עותק ללא סיסמה. ('+x.message+')')}};
+ say('fileEMsg','ok','קורא את הקובץ…');await new Promise(r=>setTimeout(r,30));
+ try{const buf=await f.arrayBuffer();if(!buf.byteLength)throw Error('הקובץ ריק');
+  WB=readWb(buf);D1904=!!WB.Workbook?.WBProps?.date1904;const best=bestSheet();if(!best)throw Error('לא נמצאו נתונים באף גיליון');
+  const s=$('sheet');s.textContent='';WB.SheetNames.forEach(n=>s.add(new Option(n,n)));s.value=best;$('sheetRow').hidden=false;loadSheet()}
+ catch(x){$('sheetRow').hidden=true;say('fileEMsg','err',why(x))}};
+/* Drop a file anywhere on the page. */
+addEventListener('dragover',e=>{e.preventDefault();document.body.classList.add('drag')});
+addEventListener('dragleave',e=>{if(!e.relatedTarget)document.body.classList.remove('drag')});
+addEventListener('drop',e=>{e.preventDefault();document.body.classList.remove('drag');if(!e.dataTransfer.files.length)return;
+ const t=$('enc').hidden?'D':'E',i=$((/\.json$/i.test(e.dataTransfer.files[0].name)?'key':'file')+t);i.files=e.dataTransfer.files;i.dispatchEvent(new Event('change'))});
 $('sheet').onchange=loadSheet;$('hdr').onchange=showCols;
 $('run').onclick=()=>{
  if(!COLS.some(c=>KINDS[c.act]))return alert('לא נבחרה אף עמודה להמרה לקודים.');
@@ -235,4 +253,5 @@ $('runD').onclick=async()=>{const f=$('fileD').files[0];if(!DK||!f)return say('o
  const st={done:0,split:0,unknown:new Set()};try{const b=await restoreFile(f,DK,st);say('outD',...report(st));if(st.done)save(b,'עם-פרטים_'+f.name)}catch(x){say('outD','err','לא ניתן לקרוא את הקובץ. ('+x.message+')')}};
 $('runT').onclick=()=>{if(!DK)return say('outT','err','יש לבחור קובץ מפתח.');const st={done:0,split:0,unknown:new Set()};$('txt').value=restore($('txt').value,DK,st);say('outT',...report(st))};
 $('copyP').onclick=()=>copy('prompt');$('copyT').onclick=()=>copy('txt');
+$('boot').remove();
 </script></body></html>
