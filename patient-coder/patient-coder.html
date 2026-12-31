@@ -31,6 +31,7 @@ tr.code{background:#e3f2ee}tr.drop,tr.year{background:#fdf1dc}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:10px 0}
 [hidden]{display:none!important}
 body.drag main{outline:3px dashed #0f5c6e}
+summary{cursor:pointer;font-weight:600}details p{margin-top:10px}
 </style>
 </head>
 <body><main>
@@ -43,9 +44,6 @@ body.drag main{outline:3px dashed #0f5c6e}
 </div>
 
 <div id="enc">
-<section><h2>קובץ מפתח קיים</h2>
-<p>בפעם הראשונה אין מה לבחור. בפעמים הבאות יש לבחור את קובץ המפתח האחרון, כדי שכל מטופל יקבל שוב את אותו קוד.</p>
-<input type="file" id="keyE" accept=".json" aria-label="קובץ מפתח קיים"><div id="keyEMsg"></div></section>
 <section><h2>קובץ האקסל מהמערכת</h2>
 <p>אפשר לבחור קובץ או לגרור אותו לכאן: xlsx, xls, xlsm, xlsb או csv.</p>
 <input type="file" id="fileE" aria-label="הקובץ מהמערכת">
@@ -53,6 +51,9 @@ body.drag main{outline:3px dashed #0f5c6e}
 <label>גיליון <select id="sheet"></select></label>
 <label>שורת הכותרות <input type="number" id="hdr" min="1"></label></div>
 <div id="fileEMsg"></div></section>
+<section><details id="keyBox"><summary>יש לי קובץ מפתח מפעם קודמת (לא חובה)</summary>
+<p>בפעם הראשונה מדלגים על זה. בפעמים הבאות בוחרים כאן את קובץ המפתח האחרון, כדי שכל מטופל יקבל שוב את אותו קוד.</p>
+<input type="file" id="keyE" aria-label="קובץ מפתח מפעם קודמת"></details><div id="keyEMsg"></div></section>
 <section id="colsBox" hidden><h2>מה לעשות עם כל עמודה</h2>
 <p>יש לעבור על כל השורות. עמודות שנראות מזהות סומנו מראש, ואפשר לשנות.</p>
 <div class="scroll"><table><thead><tr><th>עמודה</th><th>דוגמה</th><th>פעולה</th></tr></thead><tbody id="cols"></tbody></table></div>
@@ -65,7 +66,7 @@ body.drag main{outline:3px dashed #0f5c6e}
 </div>
 
 <div id="dec" hidden>
-<section><h2>קובץ המפתח</h2><input type="file" id="keyD" accept=".json" aria-label="קובץ המפתח"><div id="keyDMsg"></div></section>
+<section><h2>קובץ המפתח (סודי-מפתח-לא-להעלות)</h2><input type="file" id="keyD" aria-label="קובץ המפתח"><div id="keyDMsg"></div></section>
 <section><h2>קובץ שהתקבל מקלוד</h2><p>Excel, Word, PowerPoint, CSV, HTML או טקסט. העיצוב, הנוסחאות והתרשימים נשמרים.</p>
 <input type="file" id="fileD" aria-label="קובץ שהתקבל מקלוד">
 <div class="row"><button id="runD">החזרת הפרטים ושמירה</button></div><div id="outD"></div></section>
@@ -135,7 +136,7 @@ const rnd=n=>{const a=new Uint32Array(1);crypto.getRandomValues(a);return a[0]%n
 const newKey=()=>({type:'patient-coder-key',version:1,tag:Array.from({length:3},()=>TAGCH[rnd(24)]).join(''),next:1,persons:{},codes:{}});
 /* persons: identity key -> number.  codes: code -> original value */
 async function readKey(f){let k;try{k=JSON.parse(await f.text())}catch{}
- if(!k||k.type!=='patient-coder-key'||!k.codes||!k.persons)throw Error('זה אינו קובץ מפתח של הכלי הזה.');return k}
+ if(!k||k.type!=='patient-coder-key'||!k.codes||!k.persons)throw Error('הקובץ שנבחר כאן אינו קובץ מפתח תקין. קובץ מפתח הוא הקובץ שהכלי שמר בשם "סודי-מפתח-לא-להעלות".');return k}
 const patients=k=>Object.keys(k.persons).filter(i=>!i.startsWith('OT:')).length;
 const isBlank=v=>v===''||/^\s*$/.test(v);
 const isTotal=v=>/^\s*(סה["״'׳]*כ|סך הכל|total)/i.test(v);
@@ -258,9 +259,12 @@ const stamp=()=>{const d=new Date(),p=n=>String(n).padStart(2,'0');return`${d.ge
 const copy=async id=>{$(id).select();try{await navigator.clipboard.writeText($(id).value)}catch{document.execCommand('copy')}};
 $('prompt').value='בקובץ המצורף הפרטים המזהים של המטופלים הוחלפו בקודים, למשל PN-ABC-00001 (מספר מטופל), LN-ABC-00001 (שם משפחה), FN-ABC-00001 (שם פרטי), ID-ABC-00001 (ת"ז), OT-ABC-00009 (אדם או גורם אחר). אותו מספר סידורי מציין אותו מטופל.\nיש להעתיק את הקודים בדיוק כפי שהם: לא לקצר, לא לתרגם, לא לפצל ולא להמציא קודים. כשמתייחסים למטופל מסוים, יש לציין את הקוד המלא שלו.\nאת התוצאה יש להפיק כקובץ Excel או Word, לא PDF או תמונה.\n\nהניתוח המבוקש: ';
 for(const[a,b]of[['E','D'],['D','E']])$('tab'+a).onclick=()=>{$('tab'+a).setAttribute('aria-selected',true);$('tab'+b).setAttribute('aria-selected',false);$('enc').hidden=a!=='E';$('dec').hidden=a!=='D'};
-$('keyE').onchange=async e=>{KEY=null;resetOut();const f=e.target.files[0];if(!f)return say('keyEMsg');try{KEY=await readKey(f);say('keyEMsg','ok',`המפתח נטען: ${patients(KEY)} מטופלים.`)}catch(x){e.target.value='';say('keyEMsg','err',x.message)}};
+/* A file chosen in the wrong box is moved to the right one. */
+const looksKey=async f=>/^\ufeff?\s*\{/.test(await f.slice(0,64).text());
+function move(from,to){const d=new DataTransfer();d.items.add($(from).files[0]);$(from).value='';$(to).files=d.files;$(to).dispatchEvent(new Event('change'))}
+$('keyE').onchange=async e=>{KEY=null;resetOut();const f=e.target.files[0];if(!f)return say('keyEMsg');if(!await looksKey(f)){say('keyEMsg');return move('keyE','fileE')}try{KEY=await readKey(f);say('keyEMsg','ok',`המפתח נטען: ${patients(KEY)} מטופלים.`)}catch(x){e.target.value='';say('keyEMsg','err',x.message)}};
 const why=x=>/password|encrypt/i.test(x.message)?'הקובץ מוצפן: הוא מוגן בסיסמה או בתווית רגישות של הארגון. יש לפתוח אותו באקסל, להסיר את ההגנה ולשמור עותק.':'לא ניתן לקרוא את הקובץ. יש לפתוח אותו באקסל, לבחור "שמירה בשם" בסוג "חוברת עבודה של Excel ‏(xlsx)" ולנסות שוב.\nפרטי השגיאה: '+x.message;
-$('fileE').onchange=async e=>{const f=e.target.files[0];resetOut();$('colsBox').hidden=$('sheetRow').hidden=true;say('fileEMsg');if(!f)return;
+$('fileE').onchange=async e=>{const f=e.target.files[0];resetOut();$('colsBox').hidden=$('sheetRow').hidden=true;say('fileEMsg');if(!f)return;if(await looksKey(f)){$('keyBox').open=true;return move('fileE','keyE')}
  say('fileEMsg','ok','קורא את הקובץ…');await new Promise(r=>setTimeout(r,30));
  try{const buf=await f.arrayBuffer();if(!buf.byteLength)throw Error('הקובץ ריק');
   WB=readWb(buf);D1904=!!WB.Workbook?.WBProps?.date1904;const best=bestSheet();if(!best)throw Error('לא נמצאו נתונים באף גיליון');
@@ -282,7 +286,7 @@ $('run').onclick=()=>{
 $('dlKey').onclick=()=>{KEY=OUT.key;save(new Blob([JSON.stringify(OUT.key)],{type:'application/json'}),`סודי-מפתח-לא-להעלות_${stamp()}.json`);$('dlData').disabled=false};
 $('dlData').onclick=()=>save(new Blob([XLSX.write(OUT.wb,{type:'array',bookType:'xlsx',compression:true})]),`נתונים-מקודדים_${stamp()}.xlsx`);
 let DK=null;
-$('keyD').onchange=async e=>{DK=null;const f=e.target.files[0];if(!f)return say('keyDMsg');try{DK=await readKey(f);say('keyDMsg','ok',`המפתח נטען: ${patients(DK)} מטופלים.`)}catch(x){e.target.value='';say('keyDMsg','err',x.message)}};
+$('keyD').onchange=async e=>{DK=null;const f=e.target.files[0];if(!f)return say('keyDMsg');if(!await looksKey(f)){move('keyD','fileD');return say('keyDMsg','warn','זה לא קובץ מפתח, ולכן הוא הועבר לתיבה "קובץ שהתקבל מקלוד". כאן יש לבחור את קובץ המפתח.')}try{DK=await readKey(f);say('keyDMsg','ok',`המפתח נטען: ${patients(DK)} מטופלים.`)}catch(x){e.target.value='';say('keyDMsg','err',x.message)}};
 $('runD').onclick=async()=>{const f=$('fileD').files[0];if(!DK||!f)return say('outD','err','יש לבחור קובץ מפתח וקובץ להמרה.');
  const st={done:0,split:0,unknown:new Set()};try{const b=await restoreFile(f,DK,st);say('outD',...report(st));if(st.done)save(b,'עם-פרטים_'+f.name)}catch(x){say('outD','err','לא ניתן לקרוא את הקובץ. ('+x.message+')')}};
 $('runT').onclick=()=>{if(!DK)return say('outT','err','יש לבחור קובץ מפתח.');const st={done:0,split:0,unknown:new Set()};$('txt').value=restore($('txt').value,DK,st);say('outT',...report(st))};

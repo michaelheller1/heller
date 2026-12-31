@@ -53,6 +53,12 @@ for(const[n,js]of Object.entries(variants)){const f=await vary(n,`(async()=>{${p
  await p.click('#run');assert.match(await p.textContent('#outMsg'),/2 שורות, 2 מטופלים/,n)}
 const locked=await mk(()=>{const c=XLSX.CFB.utils.cfb_new();for(const n of['EncryptionInfo','EncryptedPackage'])XLSX.CFB.utils.cfb_add(c,'/'+n,new Uint8Array(64).fill(4));return Array.from(XLSX.CFB.write(c,{type:'array'}))},'locked.xlsx');
 await p.setInputFiles('#fileE',locked);await p.waitForSelector('#fileEMsg .err');console.log(await p.textContent('#fileEMsg'));
+// files chosen in the wrong box
+await p.reload();if(process.env.SHOT)await p.screenshot({path:process.env.SHOT.replace('.png','0.png'),fullPage:true});
+await p.setInputFiles('#keyE',real);await p.waitForSelector('#cols tr');assert.equal(await p.locator('#keyEMsg .err').count(),0);
+await p.setInputFiles('#fileE',k3);await p.waitForSelector('#keyEMsg .ok');
+await p.click('#tabD');await p.setInputFiles('#keyD',x3);await p.waitForSelector('#keyDMsg .warn');assert.equal(await p.$eval('#fileD',e=>e.files.length),1);
+await p.setInputFiles('#keyD',k3);await p.waitForSelector('#keyDMsg .ok');await dl('#runD','swap.xlsx');
 // drag and drop
 await p.reload();await p.evaluate(a=>{const d=new DataTransfer();d.items.add(new File([new Uint8Array(a)],'x.xlsx'));dispatchEvent(new DragEvent('drop',{dataTransfer:d,cancelable:true}))},[...fs.readFileSync(real)]);await p.waitForSelector('#cols tr');assert.equal(await p.locator('#boot').count(),0);
 // Office files with formulas, styles and a chart, restored in place
